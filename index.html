@@ -1053,7 +1053,7 @@ __NODES__
   const IR_GEO_OK = ["metacubexIr", "metacubexFull"];
   // Convert the China-oriented Clash template to Iran rules
   function toIranClash(t) {
-    const drop = ["localhost.ptlogin2.qq.com", "ntp.aliyun.com", "cn.pool.ntp.org", "+.market.xiaomi.com", "+.miwifi.com", '"Mijia Cloud"', "bilibili_domain", "steamserver.net", "cm.steampowered.com"];
+    const drop = ["localhost.ptlogin2.qq.com", "ntp.aliyun.com", "cn.pool.ntp.org", "+.market.xiaomi.com", "+.miwifi.com", '"Mijia Cloud"', "bilibili_domain", "steamserver.net", "cm.steampowered.com", "gfw_domain", "GEOSITE,gfw,", "# ===== GFW list ====="];
     t = t.split("\n").filter((l) => !drop.some((d) => l.includes(d))).join("\n");
     t = t.replace(/  default-nameserver:[\s\S]*?\n  proxy-server-nameserver:\n    - 223\.5\.5\.5\n    - 119\.29\.29\.29/,
 `  default-nameserver:
@@ -1075,6 +1075,14 @@ __NODES__
      ["cn_domain", "ir_domain"], ["cn_ip", "ir_ip"], ["category-media-cn", "category-media-ir"], ["GEOSITE,cn,", "GEOSITE,category-ir,"], ["GEOIP,CN,", "GEOIP,IR,"], ["bilibili.png", "Domestic.png"]]
       .forEach(([a, b]) => { t = t.split(a).join(b); });
     return t;
+  }
+  // Iran + Clash on mobile: strip everything a phone does not need
+  function trimIranMobileClash(t) {
+    const dropLines = [/^# External dashboard$/, /^external-controller:/, /^external-ui:/, /^external-ui-url:/, /^  auto-redirect:/, /^  listen: 0\.0\.0\.0:1053$/,
+      /^  (steam|epicgames|sony|xbox)_domain:/, /^  - RULE-SET,(steam|epicgames|sony|xbox)_domain,/, /^  # ===== Gaming platforms =====$/];
+    t = t.split("\n").filter((l) => !dropLines.some((r) => r.test(l))).join("\n");
+    t = t.replace(/  - name: Gaming\n(?:    .*\n)+\n?/, "");
+    return t.replace(/\n{3,}/g, "\n\n");
   }
   // Convert a mobile Xray config (DNS + routing) to Iran rules
   function toIranXray(o) {
@@ -1377,6 +1385,7 @@ __NODES__
       const geo = (GEO_SOURCES.find((g) => g[0] === geoKey) || GEO_SOURCES[0])[2];
       let tplText = (window.CLASH_TEMPLATE || "").replace(/[ \t]+$/gm, "");
       if (region === "ir") tplText = toIranClash(tplText);
+      if (region === "ir" && (os === "android" || os === "ios")) tplText = trimIranMobileClash(tplText);
       const geoBlock = Object.entries(geo).map(([a, b]) => `  ${a}: "${b}"`).join("\n");
       const v6on = nodes.some(isV6Node) || dnsList.some((d) => d.includes(":") && !/^https?:/.test(d));
       const d = new Date(), z = (x) => String(x).padStart(2, "0");
