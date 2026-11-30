@@ -214,7 +214,7 @@ footer{width:min(1100px,calc(100% - 28px));margin:-26px auto 40px}
       <div class="field"><label for="port">Port</label><select id="port"></select></div>
       <div class="field"><label for="sni">SNI masking</label><select id="sni"></select></div>
       <div class="field"><label for="dns">DNS</label><select id="dns"></select></div>
-      <div class="field"><label for="nodeName">Name (Shadowrocket)</label><input id="nodeName" value="WARP-MASQUE" spellcheck="false"></div>
+      <div class="field"><label for="nodeName">Name</label><input id="nodeName" value="" placeholder="WARP-MASQUE" spellcheck="false"><span class="hint">Applies to all clients. IPv4 / IPv6 is added next to each name; US, Germany and Finland IPv6 nodes also get the country flag.</span></div>
       <div class="field"><span class="lbl">Include tunnel IPv6 address</span>
         <div class="toggle-row"><button class="toggle on" id="v6Toggle" type="button" role="switch" aria-checked="true"><span></span></button><span class="hint">Turn off for an IPv4-only tunnel address</span></div>
       </div>
@@ -519,7 +519,7 @@ sniffer:
 
 # TUN mode settings
 tun:
-  enable: false
+  enable: true
   stack: mixed
   dns-hijack:
     - "any:53"
@@ -1111,8 +1111,8 @@ __NODES__
   const ICO_IOS = '<svg class="ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg>';
 
   const OS_LIST = [
-    ["windows", "Windows", ICO_WIN, [["pc", "v2rayN | Throne | OneXray"], ["hiddify", "Hiddify"], ["clash", "Clash"]]],
-    ["android", "Android", ICO_AND, [["phone", "v2rayNG | Happ"], ["mahsa", "MahsaNG"], ["hiddify", "Hiddify"], ["clash", "Clash | WhiteVPN"]]],
+    ["windows", "Windows", ICO_WIN, [["pc", "v2rayN | Throne | OneXray"], ["hiddify", "Hiddify"], ["clash", "Clash | WhiteDNS | Throne"]]],
+    ["android", "Android", ICO_AND, [["phone", "v2rayNG | Happ"], ["mahsa", "MahsaNG"], ["hiddify", "Hiddify"], ["clash", "Clash | WhiteDNS | Throne"]]],
     ["ios", "iOS", ICO_IOS, [["streisand", "Streisand"], ["rocket", "Shadowrocket"], ["hiddify", "Hiddify"], ["clash", "Clash"]]]
   ];
 
@@ -1328,7 +1328,24 @@ __NODES__
 
     const FLAG_EMOJI = { US: "\u{1F1FA}\u{1F1F8}", Germany: "\u{1F1E9}\u{1F1EA}", Finland: "\u{1F1EB}\u{1F1EE}" };
     const withFlag = (prefix) => prefix.replace(/^(US|Germany|Finland)\b/, (m) => m + " " + FLAG_EMOJI[m]);
-    const tag = (n) => `${mode.toUpperCase()} | ${withFlag(n.prefix)} | ${n.server} | ${n.port} | ${n.suffix}`;
+    // Custom name (all clients). The flag is added only for US / Germany / Finland IPv6 nodes.
+    const customName = $("nodeName").value.trim();
+    const ipVer = (n) => (isV6Node(n) ? "IPv6" : "IPv4");
+    const flagged = (base, n) => { const m = /^(US|Germany|Finland) IPv6/.exec(n.prefix); return `${base}${m ? " " + FLAG_EMOJI[m[1]] : ""} ${ipVer(n)}`; };
+    // Node names must be unique (Clash / sing-box), so repeated names are numbered
+    const uniqueNames = (base) => {
+      const list = nodes.map((n) => flagged(base, n)), seen = {}, used = new Set(["direct", "proxy", "block", "DIRECT", "REJECT"]);
+      return list.map((x) => {
+        let name = x;
+        if (list.filter((y) => y === x).length > 1 || used.has(name)) {
+          do { seen[x] = (seen[x] || 0) + 1; name = `${x} ${seen[x]}`; } while (used.has(name) || list.includes(name));
+        }
+        used.add(name); return name;
+      });
+    };
+    const customNames = customName ? uniqueNames(customName) : null;
+    const defaultName = (n) => `${withFlag(n.prefix)}${isV6Node(n) ? "" : " IPv4"} | ${n.server} | ${n.port} | ${n.suffix}`;
+    const tag = (n, i) => (customNames ? customNames[i] : `${mode.toUpperCase()} | ${defaultName(n)}`);
     const label = nodes.length + (nodes.length === 1 ? " node" : " nodes") + (COMBINED[$("endpoint").value] ? " (combined)" : " (single endpoint)");
 
     if (client === "clash") {
@@ -1338,8 +1355,8 @@ __NODES__
       if (isL4 && dnsList.every((d) => PLAIN_DNS_RE.test(d))) dnsList = ["https://1.1.1.1/dns-query", "https://8.8.8.8/dns-query"];
       const sniFinal = isL4 ? (zero ? "zt-masque-proxy.cloudflareclient.com" : "consumer-masque-proxy.cloudflareclient.com") : sni;
       const netLine = mode === "h2" && !isL4 ? "\n    network: h2" : isL4 ? "\n    network: h3-l4proxy" : "";
-      const nodeName = (n) => `${withFlag(n.prefix)} | ${n.server} | ${n.port} | ${n.suffix}`;
-      const proxiesYaml = nodes.map((n, i) => `  - name: "${nodeName(n)}"
+      const nodeName = (n, i) => (customNames ? customNames[i] : defaultName(n));
+      const proxiesYaml = nodes.map((n, i) => `  - name: ${JSON.stringify(nodeName(n, i))}
     type: masque
     server: ${n.server}
     port: ${n.port}
@@ -1353,7 +1370,7 @@ __NODES__
     congestion-controller: bbr
     dns: [ ${dnsList.join(", ")} ]
     sni: ${isL4 ? sniFinal : sniOf(i)}${netLine}`).join("\n\n");
-      const names = "[" + nodes.map((n) => `"${nodeName(n)}"`).join(", ") + "]";
+      const names = "[" + nodes.map((n, i) => JSON.stringify(nodeName(n, i))).join(", ") + "]";
       const region = $("region").value;
       let geoKey = $("geoSource").value;
       if (region === "ir" && !IR_GEO_OK.includes(geoKey)) geoKey = "metacubexIr";
@@ -1385,8 +1402,8 @@ __NODES__
     if (client === "rocket") {
       const params = [["publicKey", k.pub], ["privateKey", k.priv], ["ip", k.v4], ["dns", dnsVal], ["sni", sni], ["h2", "1"], ["flag", "CDN"]];
       const paramsOf = (i) => params.map(([a, b]) => `${a}=${enc(a === "sni" ? sniOf(i) : b)}`).join("&");
-      const name = $("nodeName").value.trim() || "WARP-MASQUE";
-      const text = nodes.map((n, i) => `masque://${n.server.includes(":") ? `[${n.server}]` : n.server}:${n.port}?${paramsOf(i)}#${enc(name)}`).join("\n");
+      const rocketNames = customNames || nodes.map((n) => flagged("WARP-MASQUE", n));
+      const text = nodes.map((n, i) => `masque://${n.server.includes(":") ? `[${n.server}]` : n.server}:${n.port}?${paramsOf(i)}#${encodeURIComponent(rocketNames[i])}`).join("\n");
       setOut(text, "txt", label, false, "Ready. Copy the links and import them into Shadowrocket.");
       return;
     }
@@ -1415,7 +1432,7 @@ __NODES__
       };
       const outs = nodes.map((n, i) => ({
         type: "masque",
-        tag: `${modeTag} | ${withFlag(n.prefix)} | ${n.server} | ${n.port} | ${n.suffix}`,
+        tag: customNames ? customNames[i] : `${modeTag} | ${defaultName(n)}`,
         vhttp: hv,
         server_name: sniOf(i) || "consumer-masque.cloudflareclient.com",
         use_ipv6: n.server.includes(":"),
@@ -1444,7 +1461,7 @@ __NODES__
         const links = nodes.map((n, i) => {
           const q = [["transport", mode], ["address", address.join(",")], ["mtu", mtu], ["remoteDNS", first], ["sni", sniOf(i)], ["insecure", 1], ["keepalive", keep]];
           if (noise) q.push(["wnoise", noise], ["wnoisecount", "15"], ["wnoisedelay", "1-2"], ["wpayloadsize", "5-10"]);
-          return `masque://${encodeURIComponent(raw)}@${hostOf(n)}:${n.port}?${q.map(([a, b]) => a + "=" + encodeURIComponent(b)).join("&")}#${encodeURIComponent(tag(n))}`;
+          return `masque://${encodeURIComponent(raw)}@${hostOf(n)}:${n.port}?${q.map(([a, b]) => a + "=" + encodeURIComponent(b)).join("&")}#${encodeURIComponent(tag(n, i))}`;
         });
         setOut(links.join("\n"), "txt", label, false, "Ready. Copy the links and import them into MahsaNG.");
         return;
@@ -1464,7 +1481,7 @@ __NODES__
             { protocol: "freedom", settings: {}, tag: "direct" },
             { protocol: "blackhole", settings: { response: { type: "http" } }, tag: "block" }
           ],
-          remarks: tag(n),
+          remarks: tag(n, i),
           routing: { domainStrategy: "AsIs", rules: [
             { ip: ["8.8.8.8"], outboundTag: "proxy", port: "53", type: "field" },
             { domain: ["domain:ir", "geosite:category-ir", "geosite:private"], outboundTag: "direct", type: "field" },
@@ -1498,12 +1515,12 @@ __NODES__
       const items = nodes.map((n, i) => {
         const o = JSON.parse(withNotes(window.MIHOMO_MASQUE_TEMPLATE_MOBILE_ITEM || "{}").replace("__MASQUE_OUTBOUND__", () => outbound(n, "proxy", i)));
         if ($("region").value === "ir") toIranXray(o);
-        o.remarks = tag(n);
+        o.remarks = tag(n, i);
         return JSON.stringify(o, null, 2);
       });
       json = (window.MIHOMO_MASQUE_TEMPLATE_MOBILE_ARRAY_PREFIX || "[") + items.join(",\n") + (window.MIHOMO_MASQUE_TEMPLATE_MOBILE_ARRAY_SUFFIX || "\n]");
     } else {
-      json = withNotes(window.MIHOMO_MASQUE_TEMPLATE || "").replace("__NODES__", () => nodes.map((n, i) => outbound(n, tag(n), i)).join(",\n"));
+      json = withNotes(window.MIHOMO_MASQUE_TEMPLATE || "").replace("__NODES__", () => nodes.map((n, i) => outbound(n, tag(n, i), i)).join(",\n"));
     }
     try { json = JSON.stringify(JSON.parse(json), null, 2); } catch (_) {}
     setOut(json, "json", label, false, "Ready. Copy or download the JSON, then import it into your client.");
