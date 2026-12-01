@@ -229,6 +229,9 @@ footer{width:min(1100px,calc(100% - 28px));margin:-26px auto 40px}
         <div class="field"><span class="lbl">H3-L4 mode (low latency)</span>
           <div class="toggle-row"><button class="toggle" id="l4Toggle" type="button" role="switch" aria-checked="false"><span></span></button><span class="hint">Forces fixed SNI, DoH DNS and UDP off. Uses H3.</span></div>
         </div>
+        <div class="field"><span class="lbl">Chain mode (full rules)</span>
+          <div class="toggle-row"><button class="toggle" id="chainToggle" type="button" role="switch" aria-checked="false"><span></span></button><span class="hint">Off = simple config, no chaining. On = full rule-sets, app groups and VPNGATE chain. Iran rules only.</span></div>
+        </div>
       </div>
     </div>
     <div class="opts" id="hiddifyOpts" hidden>
@@ -903,6 +906,134 @@ rules:
 proxies:
 __NODES__
 `;
+
+// Lean Iran template (no chaining, no rule-providers) - default for Clash with Iran rules
+window.CLASH_TEMPLATE_LEAN = `__HEADER__
+
+# Basic settings
+mode: rule
+allow-lan: true
+mixed-port: 7890
+bind-address: '*'
+ipv6: __GLOBAL_IPV6__
+unified-delay: true
+tcp-concurrent: true
+log-level: info
+global-ua: clash.meta
+
+# Geo settings
+geodata-mode: true
+geox-url:
+__GEOX_URL_BLOCK__
+geo-auto-update: true
+geo-update-interval: 24
+
+# Profile persistence
+profile:
+  store-selected: true
+  store-fake-ip: true
+
+# Traffic sniffing
+sniffer:
+  enable: true
+  sniff:
+    HTTP:
+      ports: [80, 8080-8880]
+      override-destination: true
+    TLS:
+      ports: [443, 8443]
+    QUIC:
+      ports: [443, 8443]
+  skip-domain:
+    - "+.push.apple.com"
+
+# TUN mode settings
+tun:
+  enable: true
+  stack: mixed
+  dns-hijack:
+    - "any:53"
+    - "tcp://any:53"
+  auto-route: true
+  auto-detect-interface: true
+
+# DNS
+dns:
+  enable: true
+  ipv6: __DNS_IPV6__
+  __DNS_ENHANCED_MODE__
+  fake-ip-range: 198.18.0.1/16
+  fake-ip-filter:
+    - geosite:private
+    - geosite:category-ir
+    - "*.lan"
+    - "*.local"
+    - "*.arpa"
+    - "*.msftncsi.com"
+    - www.msftconnecttest.com
+    - "*.ntp.org"
+    - time.windows.com
+    - time.apple.com
+    - +.push.apple.com
+    - +.pub.3gppnetwork.org
+  use-hosts: true
+  respect-rules: true
+  default-nameserver:
+    - 1.1.1.1
+    - 8.8.8.8
+  nameserver:
+    - https://cloudflare-dns.com/dns-query
+    - https://dns.google/dns-query
+  nameserver-policy:
+    "geosite:category-ir":
+      - system
+    "geosite:geolocation-!cn":
+      - https://cloudflare-dns.com/dns-query#proxy=Proxy-Select
+      - https://dns.google/dns-query#proxy=Proxy-Select
+  proxy-server-nameserver:
+    - system
+    - 1.1.1.1
+
+# Proxy groups
+proxy-groups:
+  - name: Proxy-Select
+    type: select
+    proxies: [Endpoint-Manual, Endpoint-Auto, Endpoint-Failover, DIRECT]
+    icon: "https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Rocket.png"
+  - name: Endpoint-Manual
+    type: select
+    proxies: __MASQUE_PROXIES__
+    icon: "https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Static.png"
+  - name: Endpoint-Auto
+    type: url-test
+    url: __LATENCY_TEST_URL__
+    interval: __LATENCY_INTERVAL__
+    tolerance: __LATENCY_TOLERANCE__
+    proxies: __MASQUE_PROXIES__
+    icon: "https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Auto.png"
+  - name: Endpoint-Failover
+    type: fallback
+    url: __LATENCY_TEST_URL__
+    interval: __LATENCY_INTERVAL__
+    proxies: __MASQUE_PROXIES__
+    icon: "https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Proxy.png"
+
+# Rules
+rules:
+  # Private addresses (direct)
+  - GEOSITE,private,DIRECT
+  - GEOIP,private,DIRECT,no-resolve
+
+  # Domestic Iran (direct)
+  - GEOSITE,category-ir,DIRECT
+  - GEOIP,IR,DIRECT,no-resolve
+
+  # Everything else through proxy
+  - MATCH,Proxy-Select
+
+proxies:
+__NODES__
+`;
 </script>
 <script>
 (() => {
@@ -1037,7 +1168,7 @@ __NODES__
     "Website - " + SITE_URL,
     "Telegram - " + TG_URL
   ];
-  const CLIENT_NAMES = { pc: "v2rayN | Throne | OneXray", phone: "v2rayNG | Happ", streisand: "Streisand" };
+  const CLIENT_NAMES = { pc: "v2rayN | OneXray", phone: "v2rayNG | Happ", streisand: "Streisand" };
   const withNotes = (t) => t.replace("__NOTE_KEY__", () => "_" + (CLIENT_NAMES[client] || "")).replace("__NOTES__", () => JSON.stringify(NOTES));
 
   const GEO_SOURCES = [
@@ -1079,9 +1210,19 @@ __NODES__
   // Iran + Clash on mobile: strip everything a phone does not need
   function trimIranMobileClash(t) {
     const dropLines = [/^# External dashboard$/, /^external-controller:/, /^external-ui:/, /^external-ui-url:/, /^  auto-redirect:/, /^  listen: 0\.0\.0\.0:1053$/,
-      /^  (steam|epicgames|sony|xbox)_domain:/, /^  - RULE-SET,(steam|epicgames|sony|xbox)_domain,/, /^  # ===== Gaming platforms =====$/];
+      /^  (steam|epicgames|sony|xbox)_domain:/, /^  - RULE-SET,(steam|epicgames|sony|xbox)_domain,/, /^  # ===== Gaming platforms =====$/,
+      // niche streaming rule-sets a phone rarely needs
+      /^  - RULE-SET,(emby|hbo|primevideo|disney)_domain,/,
+      // GEOSITE / GEOIP rules already covered by the rule-sets above them
+      /^  - GEOSITE,(category-ir|geolocation-!cn),/, /^  - GEOIP,IR,/];
     t = t.split("\n").filter((l) => !dropLines.some((r) => r.test(l))).join("\n");
     t = t.replace(/  - name: Gaming\n(?:    .*\n)+\n?/, "");
+    // drop every rule-provider that no rule or DNS filter references any more
+    const refd = (n) => t.split("\n").some((l) => !/^  [^\s#][^:]*: \{/.test(l) && (l.includes("RULE-SET," + n + ",") || new RegExp("rule-set:" + n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(\\s|$)").test(l)));
+    t = t.split("\n").filter((l) => {
+      const m = l.match(/^  ([^\s#][^:]*): \{/);
+      return !(m && t.includes("rule-providers:") && /<<: \*(ip|domain)|type: http/.test(l) && !refd(m[1]));
+    }).join("\n");
     return t.replace(/\n{3,}/g, "\n\n");
   }
   // Convert a mobile Xray config (DNS + routing) to Iran rules
@@ -1105,13 +1246,14 @@ __NODES__
   }
 
   const CLIENT_HINTS = {
-    pc: "One JSON config with all selected nodes (combined) or one node (single). Import into v2rayN / Throne / OneXray.",
+    pc: "One JSON config with all selected nodes (combined) or one node (single). Import into v2rayN / OneXray.",
+    throne: "A sing-box JSON in Throne format: one masque endpoint per node. Several nodes are grouped in an automatic urltest (fastest wins); a single node uses the plain format. Download the .json and import it into Throne.",
     phone: "A JSON list where every node is a full config with DNS and routing. Import into v2rayNG / Happ.",
     mahsa: "MahsaNG format: masque:// links or JSON configs, one per node. Choose below.",
     streisand: "A JSON list where every node is a full config with DNS and routing. Import into Streisand.",
     rocket: "One masque:// link per line. Copy and import into Shadowrocket.",
     hiddify: "A sing-box JSON with one masque outbound per node. Download the .json and import it into Hiddify (v5.5.5 or newer). DNS and routing are set inside the client. If latency shows empty or times out, set the client test URL to https://cloudflare.com/cdn-cgi/trace.",
-    clash: "A full Mihomo (Clash Meta) YAML with DNS, rules and proxy groups. Needs a Mihomo-based client with MASQUE support. Download the .yaml and import it."
+    clash: "A Mihomo (Clash Meta) YAML with DNS, Iran-direct rules and proxy groups, no chaining by default. Needs a Mihomo-based client with MASQUE support. Download the .yaml and import it."
   };
 
   const ICO_WIN = '<svg class="ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 4.9 10.5 3.9V11H3zM11.5 3.8 21 2.5V11h-9.5zM3 12h7.5v7.1L3 18.1zM11.5 12H21v8.5l-9.5-1.3z"/></svg>';
@@ -1119,13 +1261,13 @@ __NODES__
   const ICO_IOS = '<svg class="ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg>';
 
   const OS_LIST = [
-    ["windows", "Windows", ICO_WIN, [["pc", "v2rayN | Throne | OneXray"], ["hiddify", "Hiddify"], ["clash", "Clash | WhiteDNS | Throne"]]],
-    ["android", "Android", ICO_AND, [["phone", "v2rayNG | Happ"], ["mahsa", "MahsaNG"], ["hiddify", "Hiddify"], ["clash", "Clash | WhiteDNS | Throne"]]],
+    ["windows", "Windows", ICO_WIN, [["pc", "v2rayN | OneXray"], ["throne", "Throne"], ["hiddify", "Hiddify"], ["clash", "Clash | WhiteDNS"]]],
+    ["android", "Android", ICO_AND, [["phone", "v2rayNG | Happ"], ["mahsa", "MahsaNG"], ["throne", "Throne"], ["hiddify", "Hiddify"], ["clash", "Clash | WhiteDNS"]]],
     ["ios", "iOS", ICO_IOS, [["streisand", "Streisand"], ["rocket", "Shadowrocket"], ["hiddify", "Hiddify"], ["clash", "Clash"]]]
   ];
 
   /* ======================= STATE / HELPERS ======================= */
-  let client = "phone", os = "android", l4 = false, fragment = false, withV6 = true, outText = "", outExt = "json", keyMeta = {};
+  let client = "phone", os = "android", l4 = false, chainMode = false, fragment = false, withV6 = true, outText = "", outExt = "json", keyMeta = {};
 
   const pemBody = (v = "") => String(v).replace(/-----(BEGIN|END)[^-]*-----/g, "").replace(/\s/g, "");
   const enc = (v) => encodeURIComponent(String(v)).replace(/%2C/gi, ",");
@@ -1383,9 +1525,10 @@ __NODES__
       let geoKey = $("geoSource").value;
       if (region === "ir" && !IR_GEO_OK.includes(geoKey)) geoKey = "metacubexIr";
       const geo = (GEO_SOURCES.find((g) => g[0] === geoKey) || GEO_SOURCES[0])[2];
-      let tplText = (window.CLASH_TEMPLATE || "").replace(/[ \t]+$/gm, "");
-      if (region === "ir") tplText = toIranClash(tplText);
-      if (region === "ir" && (os === "android" || os === "ios")) tplText = trimIranMobileClash(tplText);
+      const lean = region === "ir" && !chainMode;
+      let tplText = ((lean ? window.CLASH_TEMPLATE_LEAN : window.CLASH_TEMPLATE) || "").replace(/[ \t]+$/gm, "");
+      if (!lean && region === "ir") tplText = toIranClash(tplText);
+      if (!lean && region === "ir" && (os === "android" || os === "ios")) tplText = trimIranMobileClash(tplText);
       const geoBlock = Object.entries(geo).map(([a, b]) => `  ${a}: "${b}"`).join("\n");
       const v6on = nodes.some(isV6Node) || dnsList.some((d) => d.includes(":") && !/^https?:/.test(d));
       const d = new Date(), z = (x) => String(x).padStart(2, "0");
@@ -1459,6 +1602,41 @@ __NODES__
     const address = [k.v4 + (/\/\d+$/.test(k.v4) ? "" : "/32")];
     if (withV6 && k.v6) address.push(k.v6 + (/\/\d+$/.test(k.v6) ? "" : "/128"));
     const dnsArray = dnsVal.split(",").map((s) => s.trim()).filter(Boolean);
+
+    if (client === "throne") {
+      const priv = pemBody(k.priv);
+      const tDns = dnsArray.find((d) => PLAIN_DNS_RE.test(d)) || "1.1.1.1";
+      const multi = nodes.length > 1;
+      const tags = nodes.map((n, i) => (multi ? tag(n, i) : "proxy"));
+      const endpoints = nodes.map((n, i) => ({
+        type: "masque",
+        tag: tags[i],
+        server: n.server,
+        server_port: parseInt(n.port, 10),
+        private_key: priv,
+        peer_public_key: k.pub,
+        mtu: 1280,
+        address: address.slice(),
+        tls: { enabled: true, server_name: sniOf(i) || "www.cloudflareaccess.com" }
+      }));
+      const outbounds = [{ type: "direct", tag: "direct" }];
+      if (multi) outbounds.push({ type: "urltest", tag: "proxy", outbounds: tags.slice(), url: "https://www.gstatic.com/generate_204", interval: "3m", tolerance: 50 });
+      const doc = {
+        "Throne ": ["Website - " + SITE_URL, "Telegram - " + TG_URL],
+        log: { level: "info" },
+        dns: { servers: [{ tag: "dns-remote", type: "udp", server: tDns, detour: "proxy" }, { tag: "dns-local", type: "local" }], final: "dns-remote" },
+        inbounds: [{ type: "mixed", tag: "mixed-in", listen: "127.0.0.1", listen_port: 2080 }],
+        outbounds,
+        endpoints,
+        route: {
+          rules: [{ action: "sniff" }, { action: "hijack-dns", protocol: "dns" }, { action: "route", ip_is_private: true, outbound: "direct" }],
+          final: "proxy",
+          default_domain_resolver: "dns-local"
+        }
+      };
+      setOut(JSON.stringify(doc, null, 2), "json", label, false, "Ready. Download the .json and import it into Throne.");
+      return;
+    }
 
     if (client === "mahsa") {
       const first = dnsArray[0] || "1.1.1.1";
@@ -1724,6 +1902,7 @@ __NODES__
   function setToggle(btn, on) { btn.classList.toggle("on", on); btn.setAttribute("aria-checked", String(on)); }
   $("v6Toggle").addEventListener("click", () => { withV6 = !withV6; setToggle($("v6Toggle"), withV6); generate(); });
   $("l4Toggle").addEventListener("click", () => { l4 = !l4; setToggle($("l4Toggle"), l4); generate(); });
+  $("chainToggle").addEventListener("click", () => { chainMode = !chainMode; setToggle($("chainToggle"), chainMode); generate(); });
   $("fragToggle").addEventListener("click", () => { fragment = !fragment; setToggle($("fragToggle"), fragment); generate(); });
 
   // Client picker: OS tabs (Windows / Android / iOS) + only the clients of the selected OS
@@ -1780,7 +1959,7 @@ __NODES__
   $("dlBtn").addEventListener("click", () => {
     if (!outText) return;
     const modeName = client === "clash" && l4 ? "h3-l4" : $("mode").value;
-    const name = client === "hiddify" ? `MASQUE-To-Hiddify-${$("hdMode").value.toUpperCase()}.json` : client === "clash" ? `MASQUE-To-Clash-${modeName.toUpperCase()}.yaml` : `masque-${client === "rocket" ? "shadowrocket" : client === "mahsa" ? "mahsang" : "xray-" + client}-${$("mode").value}.${outExt}`;
+    const name = client === "hiddify" ? `MASQUE-To-Hiddify-${$("hdMode").value.toUpperCase()}.json` : client === "throne" ? `MASQUE-To-Throne-${$("mode").value.toUpperCase()}.json` : client === "clash" ? `MASQUE-To-Clash-${modeName.toUpperCase()}.yaml` : `masque-${client === "rocket" ? "shadowrocket" : client === "mahsa" ? "mahsang" : "xray-" + client}-${$("mode").value}.${outExt}`;
     const blob = new Blob([outText], { type: outExt === "json" ? "application/json" : outExt === "yaml" ? "application/yaml;charset=utf-8" : "text/plain" });
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name;
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
