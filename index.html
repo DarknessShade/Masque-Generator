@@ -208,7 +208,7 @@ footer{width:min(1100px,calc(100% - 28px));margin:-26px auto 40px}
       </div>
       <div class="field" id="regionField"><label for="region">Routing rules</label>
         <select id="region"><option value="ir" selected>Iran (default)</option><option value="cn">China</option></select>
-        <span class="hint">Applies to Clash and v2rayNG / Happ / Streisand. Local sites go direct.</span>
+        <span class="hint">Applies to Clash and v2rayNG / Happ / PattNG / Streisand. Local sites go direct.</span>
       </div>
       <div class="field full"><label for="endpoint">Endpoint</label><select id="endpoint"></select></div>
       <div class="field"><label for="port">Port</label><select id="port"></select></div>
@@ -1168,7 +1168,7 @@ __NODES__
     "Website - " + SITE_URL,
     "Telegram - " + TG_URL
   ];
-  const CLIENT_NAMES = { pc: "v2rayN | OneXray", phone: "v2rayNG | Happ", streisand: "Streisand" };
+  const CLIENT_NAMES = { pc: "v2rayN | OneXray | PattN", phone: "v2rayNG | Happ | PattNG", streisand: "Streisand", karing: "Karing", v2box: "V2Box" };
   const withNotes = (t) => t.replace("__NOTE_KEY__", () => "_" + (CLIENT_NAMES[client] || "")).replace("__NOTES__", () => JSON.stringify(NOTES));
 
   const GEO_SOURCES = [
@@ -1246,12 +1246,14 @@ __NODES__
   }
 
   const CLIENT_HINTS = {
-    pc: "One JSON config with all selected nodes (combined) or one node (single). Import into v2rayN / OneXray.",
+    pc: "One JSON config with all selected nodes (combined) or one node (single). Import into v2rayN / OneXray / PattN.",
     throne: "A sing-box JSON in Throne format: one masque endpoint per node. Several nodes are grouped in an automatic urltest (fastest wins); a single node uses the plain format. Download the .json and import it into Throne.",
-    phone: "A JSON list where every node is a full config with DNS and routing. Import into v2rayNG / Happ.",
+    phone: "A JSON list where every node is a full config with DNS and routing. Import into v2rayNG / Happ / PattNG.",
     mahsa: "MahsaNG format: masque:// links or JSON configs, one per node. Choose below.",
     streisand: "A JSON list where every node is a full config with DNS and routing. Import into Streisand.",
     rocket: "One masque:// link per line. Copy and import into Shadowrocket.",
+    karing: "One ulink://install link that holds all selected nodes. Copy it and open it on the device with Karing installed (or paste it into Karing), and the nodes are imported automatically.",
+    v2box: "One masque:// link per line. Copy the links and import them into V2Box (Configs, then add from clipboard).",
     hiddify: "A sing-box JSON with one masque outbound per node. Download the .json and import it into Hiddify (v5.5.5 or newer). DNS and routing are set inside the client. If latency shows empty or times out, set the client test URL to https://cloudflare.com/cdn-cgi/trace.",
     clash: "A Mihomo (Clash Meta) YAML with DNS, Iran-direct rules and proxy groups, no chaining by default. Needs a Mihomo-based client with MASQUE support. Download the .yaml and import it."
   };
@@ -1261,9 +1263,9 @@ __NODES__
   const ICO_IOS = '<svg class="ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg>';
 
   const OS_LIST = [
-    ["windows", "Windows", ICO_WIN, [["pc", "v2rayN | OneXray"], ["throne", "Throne"], ["hiddify", "Hiddify"], ["clash", "Clash | WhiteDNS"]]],
-    ["android", "Android", ICO_AND, [["phone", "v2rayNG | Happ"], ["mahsa", "MahsaNG"], ["throne", "Throne"], ["hiddify", "Hiddify"], ["clash", "Clash | WhiteDNS"]]],
-    ["ios", "iOS", ICO_IOS, [["streisand", "Streisand"], ["rocket", "Shadowrocket"], ["hiddify", "Hiddify"], ["clash", "Clash"]]]
+    ["windows", "Windows", ICO_WIN, [["pc", "v2rayN | OneXray | PattN"], ["throne", "Throne"], ["hiddify", "Hiddify"], ["karing", "Karing"], ["clash", "Clash | WhiteDNS"]]],
+    ["android", "Android", ICO_AND, [["phone", "v2rayNG | Happ | PattNG"], ["mahsa", "MahsaNG"], ["throne", "Throne"], ["hiddify", "Hiddify"], ["karing", "Karing"], ["clash", "Clash | WhiteDNS"]]],
+    ["ios", "iOS", ICO_IOS, [["streisand", "Streisand"], ["rocket", "Shadowrocket"], ["v2box", "V2Box"], ["hiddify", "Hiddify"], ["karing", "Karing"], ["clash", "Clash"]]]
   ];
 
   /* ======================= STATE / HELPERS ======================= */
@@ -1602,6 +1604,47 @@ __NODES__
     const address = [k.v4 + (/\/\d+$/.test(k.v4) ? "" : "/32")];
     if (withV6 && k.v6) address.push(k.v6 + (/\/\d+$/.test(k.v6) ? "" : "/128"));
     const dnsArray = dnsVal.split(",").map((s) => s.trim()).filter(Boolean);
+
+    if (client === "karing") {
+      const priv = pemBody(k.priv);
+      const items = nodes.map((n, i) => ({
+        server: n.server,
+        server_port: parseInt(n.port, 10),
+        tag: tag(n, i),
+        type: "masque",
+        address: n.server,
+        port: parseInt(n.port, 10),
+        system: false,
+        allowed_ips: [],
+        use_http2: mode === "h2",
+        use_l4_proxy: false,
+        use_ipv6: n.server.includes(":"),
+        profile: {
+          private_key: priv,
+          public_key: k.pub,
+          ipv4_address: address[0],
+          ipv6_address: withV6 && k.v6 ? address[1] : ""
+        },
+        mtu: 1280,
+        tls: { server_name: sniOf(i), insecure: true, cipher_suites: [], curve_preferences: [] }
+      }));
+      const b64 = btoa(unescape(encodeURIComponent(JSON.stringify(items, null, 0))));
+      const nm = nodes.length === 1 ? items[0].tag : "MASQUE-To-Karing | " + nodes.length + " nodes";
+      setOut(`ulink://install/?content=${b64}&format=json#${encodeURIComponent(nm)}`, "txt", label, false, "Ready. Copy the link and open it on a device with Karing installed (or paste it into Karing).");
+      return;
+    }
+
+    if (client === "v2box") {
+      const priv = pemBody(k.priv);
+      const vDns = dnsArray.find((d) => PLAIN_DNS_RE.test(d)) || "1.1.1.1";
+      const text = nodes.map((n, i) => {
+        const host = n.server.includes(":") ? `[${n.server}]` : n.server;
+        const q = [["insecure", "0"], ["publickey", k.pub], ["security", "tls"], ["alpn", mode], ["type", "masque"], ["sni", sniOf(i)], ["allowInsecure", "0"], ["dns", vDns], ["address", address.join(",")]];
+        return `masque://${encodeURIComponent(priv)}@${host}:${n.port}?${q.map(([a, b]) => a + "=" + encodeURIComponent(b)).join("&")}#${encodeURIComponent(tag(n, i))}`;
+      }).join("\n");
+      setOut(text, "txt", label, false, "Ready. Copy the links and import them into V2Box.");
+      return;
+    }
 
     if (client === "throne") {
       const priv = pemBody(k.priv);
@@ -1959,7 +2002,7 @@ __NODES__
   $("dlBtn").addEventListener("click", () => {
     if (!outText) return;
     const modeName = client === "clash" && l4 ? "h3-l4" : $("mode").value;
-    const name = client === "hiddify" ? `MASQUE-To-Hiddify-${$("hdMode").value.toUpperCase()}.json` : client === "throne" ? `MASQUE-To-Throne-${$("mode").value.toUpperCase()}.json` : client === "clash" ? `MASQUE-To-Clash-${modeName.toUpperCase()}.yaml` : `masque-${client === "rocket" ? "shadowrocket" : client === "mahsa" ? "mahsang" : "xray-" + client}-${$("mode").value}.${outExt}`;
+    const name = client === "hiddify" ? `MASQUE-To-Hiddify-${$("hdMode").value.toUpperCase()}.json` : client === "throne" ? `MASQUE-To-Throne-${$("mode").value.toUpperCase()}.json` : client === "clash" ? `MASQUE-To-Clash-${modeName.toUpperCase()}.yaml` : `masque-${client === "rocket" ? "shadowrocket" : client === "mahsa" ? "mahsang" : client === "karing" ? "karing" : client === "v2box" ? "v2box" : "xray-" + client}-${$("mode").value}.${outExt}`;
     const blob = new Blob([outText], { type: outExt === "json" ? "application/json" : outExt === "yaml" ? "application/yaml;charset=utf-8" : "text/plain" });
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name;
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
@@ -2000,16 +2043,20 @@ __NODES__
     const GROUPS = [
       ["Windows", ICO_WIN, [
         ["v2rayN", { gh: GH("2dust/v2rayN") }],
+        ["PattN", { gh: GH("patterniha/PattN") }],
         ["Throne", { gh: GH("throneproj/Throne") }],
         ["Hiddify", { gh: GH("hiddify/hiddify-app") }],
         ["OneXray", { gh: GH("OneXray/OneXray") }],
+        ["Karing", { gh: GH("KaringX/karing") }],
         ["Clash Verge Rev", { gh: GH("clash-verge-rev/clash-verge-rev") }],
         ["Mihomo Party", { gh: GH("mihomo-party-org/mihomo-party") }]
       ]],
       ["Android", ICO_AND, [
         ["v2rayNG", { gh: GH("2dust/v2rayNG"), gp: PLAY("com.v2ray.ang") }],
+        ["PattNG", { gh: GH("patterniha/PattNG") }],
         ["Happ", { gp: PLAY("com.happproxy") }],
         ["MahsaNG", { gh: GH("GFW-knocker/MahsaNG") }],
+        ["Karing", { gh: GH("KaringX/karing"), gp: PLAY("karingvpn.app") }],
         ["Hiddify", { gh: GH("hiddify/hiddify-app"), gp: PLAY("app.hiddify.com") }],
         ["FlClash", { gh: GH("chen08209/FlClash") }],
         ["Clash Meta for Android", { gh: GH("MetaCubeX/ClashMetaForAndroid") }],
@@ -2018,6 +2065,8 @@ __NODES__
       ["iOS", ICO_IOS, [
         ["Streisand", { ios: APP("streisand", "6450534064") }],
         ["Shadowrocket", { ios: APP("shadowrocket", "932747118") }],
+        ["V2Box", { ios: APP("v2box-v2ray-client", "6446814690") }],
+        ["Karing", { ios: APP("karing", "6472431552") }],
         ["Happ", { ios: APP("happ-proxy-utility", "6504287215") }],
         ["Hiddify", { ios: APP("hiddify-proxy-vpn", "6596777532") }],
         ["Stash", { ios: APP("stash-rule-based-proxy", "1596063349") }]
