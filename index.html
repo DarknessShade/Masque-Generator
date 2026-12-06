@@ -49,6 +49,12 @@ button{font:inherit;cursor:pointer}
 .api.next{border-color:#4a4a50;color:var(--ac)}
 .api.used{background:rgba(34,197,94,.15);color:#4ade80;border-color:#22c55e}
 .api.fail{color:var(--err);border-color:rgba(248,113,113,.4)}
+.api{position:relative;isolation:isolate}
+.api.loading{border-color:transparent;overflow:hidden;color:#f5c542}
+.api.loading::before{content:"";position:absolute;left:50%;top:50%;width:300%;aspect-ratio:1;translate:-50% -50%;background:conic-gradient(from 0deg,transparent 0 55%,#a87a08 70%,#f5c542 85%,#fff3b0 95%,transparent 100%);animation:goldspin 1s linear infinite;z-index:-2}
+.api.loading::after{content:"";position:absolute;inset:2px;border-radius:inherit;background:var(--card);z-index:-1}
+@keyframes goldspin{to{rotate:360deg}}
+@media (prefers-reduced-motion:reduce){.api.loading::before{animation-duration:3s}}
 .toggle-row{display:flex;align-items:center;gap:12px;min-height:42px}
 .toggle{width:52px;height:28px;padding:2px;border:0;border-radius:99px;background:#262626;transition:background .2s;flex:none}
 .toggle span{display:block;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 2px 5px rgba(0,0,0,.4);transition:transform .18s,background .2s}
@@ -119,9 +125,6 @@ footer{width:min(1100px,calc(100% - 28px));margin:-26px auto 40px}
 .cl-link:hover{background:#171717;border-color:#4a4a50;color:#fff}
 .cl-link svg{width:13px;height:13px;flex:none}
 .fallback{margin-top:12px;padding:12px 14px;border:1px solid rgba(251,191,36,.35);border-radius:10px;background:#140f02;display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px}
-#fallbackBtn,#fallbackBtn:hover{background:#06b6d4;color:#000;border:0}
-#fallbackBtn:hover{background:#22d3ee;box-shadow:0 6px 20px rgba(34,211,238,.25)}
-#fallbackBtn span{color:#000}
 .fallback>span{font-size:13px;color:var(--warn);flex:1 1 220px}
 .foot-links{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:14px}
 .foot-links .btn{flex:none}
@@ -166,8 +169,7 @@ footer{width:min(1100px,calc(100% - 28px));margin:-26px auto 40px}
     <div class="status" id="keyStatus">No key yet. Generate one or import a usque JSON file.</div>
     <div class="apis" id="apiChips" aria-label="API pool"></div>
     <div class="fallback" id="fallbackBox" hidden>
-      <span>Key generation failed. Use this link to generate a key:</span>
-      <a class="btn primary" id="fallbackBtn" href="https://masque-generator.configwireguard.workers.dev/" target="_blank" rel="noopener noreferrer"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.07 0l3-3a5 5 0 0 0-7.07-7.07l-1.5 1.5"/><path d="M14 11a5 5 0 0 0-7.07 0l-3 3a5 5 0 0 0 7.07 7.07l1.5-1.5"/></svg><span>Generate key here</span></a>
+      <span>Key generation and the automatic import both failed. You can retry the import manually:</span>
       <button class="btn" id="importNowBtn" type="button"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12M7 11l5 5 5-5M4 20h16"/></svg><span class="bt">Import Key Now</span></button>
     </div>
     <div class="grid2" style="margin-top:16px">
@@ -1768,7 +1770,7 @@ __NODES__
     $("apiChips").innerHTML = "";
     APIS.forEach((u, i) => {
       const s = document.createElement("span");
-      s.className = "api" + (state[i] === "used" ? " used" : state[i] === "fail" ? " fail" : i === next ? " next" : "");
+      s.className = "api" + (state[i] === "loading" ? " loading" : state[i] === "used" ? " used" : state[i] === "fail" ? " fail" : i === next ? " next" : "");
       s.textContent = "API" + (i + 1) + (state[i] === "used" ? " ✓" : state[i] === "fail" ? " ✗" : "");
       s.title = host(u);
       $("apiChips").appendChild(s);
@@ -1815,6 +1817,7 @@ __NODES__
       $("keyStatus").className = "status";
       $("keyStatus").textContent = `Requesting a key from API ${i + 1}/${APIS.length} (${host(APIS[i])}) ...`;
       let text = "", status = 0;
+      state[i] = "loading"; renderChips(state);
       try {
         const r = await fetch(APIS[i], { method: "GET", credentials: "omit", referrerPolicy: "no-referrer", signal: AbortSignal.timeout(30000) });
         status = r.status; text = await r.text();
@@ -1829,7 +1832,16 @@ __NODES__
         renderChips(state);
       }
     }
-    throw new Error(sent ? "All APIs failed (rate limit). Wait about 5 minutes before trying again, or use the manual option below. " + errors.join(" | ") : "All APIs are cooling down after a rate limit. No request was sent. Wait a few minutes, then try again. " + errors.join(" | "));
+    const apiMsg = sent ? "All APIs failed (rate limit). Wait about 5 minutes before trying again, or use the manual option below. " + errors.join(" | ") : "All APIs are cooling down after a rate limit. No request was sent. Wait a few minutes, then try again. " + errors.join(" | ");
+    // All APIs failed: import a key from the repository list automatically
+    $("keyStatus").className = "status";
+    $("keyStatus").textContent = "All " + APIS.length + " APIs failed. Importing a key from the repository ...";
+    try { await importFromList(); }
+    catch (e2) {
+      listCache = null;
+      const m = e2 && e2.name === "TypeError" ? "network or CORS error (the list API must send Access-Control-Allow-Origin)" : (e2 && e2.message || e2);
+      throw new Error(apiMsg + " | Repository import failed: " + m);
+    }
   }
 
   $("genBtn").addEventListener("click", async () => {
