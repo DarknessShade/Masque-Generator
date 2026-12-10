@@ -71,6 +71,18 @@ button{font:inherit;cursor:pointer}
 .sub-tabs button{flex:1 1 auto}
 .fmt-switch{display:flex;width:100%;height:42px;align-items:stretch}
 .fmt-switch button{flex:1}
+.switch[hidden]{display:none}
+.sni-row{display:flex;align-items:center;gap:8px;min-width:0}
+.sni-row .dd{flex:1 1 0;min-width:0}
+.sni-wrap{display:flex;align-items:center;gap:5px;flex:none}
+.sni-wrap[hidden]{display:none}
+.sni-mode{padding:2px;gap:1px;border-radius:99px}
+.sni-mode button{padding:0 6px;font-size:9px;line-height:13px;border-radius:99px}
+.tip-btn{width:14px;height:14px;padding:0;flex:none;border:1px solid #3a3a3f;border-radius:50%;background:transparent;color:var(--mut);font:700 9px/12px ui-monospace,Menlo,monospace;text-align:center;transition:.2s}
+.tip-btn:hover,.tip-btn[aria-expanded=true]{color:var(--tx);border-color:#6b6b72;background:#141414}
+.tip-box{margin:2px 0 0;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:#0b0b0b;color:var(--mut);font-size:12px;line-height:1.5}
+.tip-box[hidden]{display:none}
+.tip-box b{color:var(--tx)}
 .opts{margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
 /* compact in-place dropdowns */
 .dd{position:relative}
@@ -214,7 +226,18 @@ footer{width:min(1100px,calc(100% - 28px));margin:-26px auto 40px}
       </div>
       <div class="field full"><label for="endpoint">Endpoint</label><select id="endpoint"></select></div>
       <div class="field"><label for="port">Port</label><select id="port"></select></div>
-      <div class="field"><label for="sni">SNI masking</label><select id="sni"></select></div>
+      <div class="field"><label for="sni">SNI masking</label>
+        <div class="sni-row">
+          <div class="sni-wrap" id="sniWrap" hidden>
+            <div class="switch sni-mode" id="sniMode" role="tablist" aria-label="SNI mode">
+              <button type="button" role="tab" data-v="random" class="active" aria-selected="true">Random</button>
+              <button type="button" role="tab" data-v="fixed" aria-selected="false">Fixed</button>
+            </div>
+            <button type="button" class="tip-btn" id="sniTipBtn" aria-expanded="false" aria-controls="sniTip" aria-label="What is this?">i</button>
+          </div>
+          <select id="sni"></select>
+        </div>
+        <div class="tip-box" id="sniTip" hidden><b>Random:</b> node 1 uses the SNI selected here, every other node gets a different SNI from the list.<br><b>Fixed:</b> the SNI selected here is used for all nodes.</div></div>
       <div class="field"><label for="dns">DNS</label><select id="dns"></select></div>
       <div class="field"><label for="nodeName">Name</label><input id="nodeName" value="" placeholder="WARP-MASQUE" spellcheck="false"><span class="hint">Applies to all clients. IPv4 / IPv6 is added next to each name; US, Germany, Finland, UK and Netherlands IPv6 nodes also get the country flag.</span></div>
       <div class="field"><span class="lbl">Include tunnel IPv6 address</span>
@@ -1295,7 +1318,7 @@ __NODES__
   ];
 
   /* ======================= STATE / HELPERS ======================= */
-  let client = "phone", os = "android", l4 = false, chainMode = false, fragment = false, withV6 = true, outText = "", outExt = "json", keyMeta = {};
+  let client = "phone", os = "android", sniMode = "random", l4 = false, chainMode = false, fragment = false, withV6 = true, outText = "", outExt = "json", keyMeta = {};
 
   const pemBody = (v = "") => String(v).replace(/-----(BEGIN|END)[^-]*-----/g, "").replace(/\s/g, "");
   const enc = (v) => encodeURIComponent(String(v)).replace(/%2C/gi, ",");
@@ -1492,7 +1515,15 @@ __NODES__
     $("outHint").textContent = hint;
   }
 
+  function updateSniMode() {
+    let n = 0;
+    try { n = nodesForSelection().length; } catch (_) {}
+    const hide = n < 2 || (client === "clash" && l4);
+    $("sniWrap").hidden = hide;
+    if (hide) { $("sniTip").hidden = true; $("sniTipBtn").setAttribute("aria-expanded", "false"); }
+  }
   function generate() {
+    updateSniMode();
     const k = currentKey();
     const missing = [];
     if (!k.priv) missing.push("private key");
@@ -1503,9 +1534,9 @@ __NODES__
     const mode = $("mode").value, sni = $("sni").value, dnsVal = $("dns").value;
     const nodes = nodesForSelection();
     if (!nodes.length) { setOut("", "json", "No nodes", true, "No nodes for this selection. Change the endpoint or the port."); return; }
-    // With more than one config: node 1 uses the selected SNI, the next nodes each get a different SNI from the list
+    // With more than one config: Random = node 1 uses the selected SNI, the next nodes each get a different SNI from the list; Fixed = the selected SNI for all nodes
     const sniRest = SNIS.map((x) => x[0]).filter((v) => v !== sni && !/cloudflareclient\.com$/.test(v));
-    const sniOf = (i) => (i === 0 || nodes.length < 2 || !sniRest.length ? sni : sniRest[(i - 1) % sniRest.length]);
+    const sniOf = (i) => (sniMode === "fixed" || i === 0 || nodes.length < 2 || !sniRest.length ? sni : sniRest[(i - 1) % sniRest.length]);
 
     const FLAG_EMOJI = { US: "\u{1F1FA}\u{1F1F8}", Germany: "\u{1F1E9}\u{1F1EA}", Finland: "\u{1F1EB}\u{1F1EE}", UK: "\u{1F1EC}\u{1F1E7}", Netherlands: "\u{1F1F3}\u{1F1F1}" };
     const withFlag = (prefix) => prefix.replace(/^(US|Germany|Finland|UK|Netherlands)\b/, (m) => m + " " + FLAG_EMOJI[m]);
@@ -1982,6 +2013,14 @@ __NODES__
 
   /* ======================= UI WIRING ======================= */
   function setToggle(btn, on) { btn.classList.toggle("on", on); btn.setAttribute("aria-checked", String(on)); }
+  $("sniMode").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => {
+    sniMode = b.dataset.v;
+    $("sniMode").querySelectorAll("button").forEach((x) => { const on = x === b; x.classList.toggle("active", on); x.setAttribute("aria-selected", String(on)); });
+    generate();
+  }));
+  $("sniTipBtn").addEventListener("click", () => {
+    const open = $("sniTip").hidden; $("sniTip").hidden = !open; $("sniTipBtn").setAttribute("aria-expanded", String(open));
+  });
   $("v6Toggle").addEventListener("click", () => { withV6 = !withV6; setToggle($("v6Toggle"), withV6); generate(); });
   $("l4Toggle").addEventListener("click", () => { l4 = !l4; setToggle($("l4Toggle"), l4); generate(); });
   $("chainToggle").addEventListener("click", () => { chainMode = !chainMode; setToggle($("chainToggle"), chainMode); generate(); });
