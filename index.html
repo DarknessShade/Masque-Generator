@@ -216,7 +216,7 @@ footer{width:min(1100px,calc(100% - 28px));margin:-26px auto 40px}
       <div class="field"><label for="port">Port</label><select id="port"></select></div>
       <div class="field"><label for="sni">SNI masking</label><select id="sni"></select></div>
       <div class="field"><label for="dns">DNS</label><select id="dns"></select></div>
-      <div class="field"><label for="nodeName">Name</label><input id="nodeName" value="" placeholder="WARP-MASQUE" spellcheck="false"><span class="hint">Applies to all clients. IPv4 / IPv6 is added next to each name; US, Germany and Finland IPv6 nodes also get the country flag.</span></div>
+      <div class="field"><label for="nodeName">Name</label><input id="nodeName" value="" placeholder="WARP-MASQUE" spellcheck="false"><span class="hint">Applies to all clients. IPv4 / IPv6 is added next to each name; US, Germany, Finland, UK and Netherlands IPv6 nodes also get the country flag.</span></div>
       <div class="field"><span class="lbl">Include tunnel IPv6 address</span>
         <div class="toggle-row"><button class="toggle on" id="v6Toggle" type="button" role="switch" aria-checked="true"><span></span></button><span class="hint">Turn off for an IPv4-only tunnel address</span></div>
       </div>
@@ -1055,11 +1055,11 @@ __NODES__
   const fx = (list, prefix, port = "443") => list.map((server) => ({ server, port, prefix }));
   const OFF4 = [["162.159.198.2", "Official"], ["162.159.199.2", "Official"]];
   const OFF6 = [["2606:4700:103::2", "Official IPv6"], ["2606:4700:104::2", "Official IPv6"]];
-  const US = ["us.v6.free.bestcf.eu.cc", "2602:fc59:b0:64::a29f:c601", "2602:fc59:b0:64::a29f:c602", "2602:fc59:b0:64::a29f:c701", "2602:fc59:b0:64::a29f:c702", "2a14:7583:f764:64::a29f:c601", "2a14:7583:f764:64::a29f:c602", "2a14:7583:f764:64::a29f:c701", "2a14:7583:f764:64::a29f:c702"];
-  const DE = ["de.v6.free.bestcf.eu.cc", "2001:67c:2960:6464::a29f:c601", "2001:67c:2960:6464::a29f:c602", "2001:67c:2960:6464::a29f:c701", "2001:67c:2960:6464::a29f:c702"];
-  const FI = ["fi.v6.free.bestcf.eu.cc", "2001:67c:2b0:db32::a29f:c601", "2001:67c:2b0:db32::a29f:c602", "2001:67c:2b0:db32::a29f:c701", "2001:67c:2b0:db32::a29f:c702"];
-  const BK4 = ["masque1.bestcf.eu.cc", "masque2.bestcf.eu.cc"];
-  const BK6 = ["masque3.bestcf.eu.cc", "masque4.bestcf.eu.cc"];
+  const US = ["2602:fc59:b0:64::a29f:c601", "2602:fc59:b0:64::a29f:c602", "2602:fc59:b0:64::a29f:c701", "2602:fc59:b0:64::a29f:c702", "2a14:7583:f764:64::a29f:c601", "2a14:7583:f764:64::a29f:c602", "2a14:7583:f764:64::a29f:c701", "2a14:7583:f764:64::a29f:c702"];
+  const DE = ["2001:67c:2960:6464::a29f:c601", "2001:67c:2960:6464::a29f:c602", "2001:67c:2960:6464::a29f:c701", "2001:67c:2960:6464::a29f:c702"];
+  const FI = ["2001:67c:2b0:db32::a29f:c601", "2001:67c:2b0:db32::a29f:c602", "2001:67c:2b0:db32::a29f:c701", "2001:67c:2b0:db32::a29f:c702"];
+  const UK = ["2a00:1098:2c::5:a29f:c602", "2a00:1098:2c::5:a29f:c702"];
+  const NL = ["2a00:1098:2b::1:a29f:c602", "2a00:1098:2b::1:a29f:c702"];
 
   // "ranged": expanded over the selected port(s); "fixed": always use their own port
   const COMBINED = {
@@ -1069,15 +1069,14 @@ __NODES__
     all: {
       label: "Combined | IPv4 + IPv6",
       ranged: [...OFF4, ...OFF6],
-      fixed: [...fx(US, "US IPv6"), ...fx(DE, "Germany IPv6"), ...fx(FI, "Finland IPv6"), ...fx(BK4, "Backup"), ...fx(BK6, "Backup IPv6")]
+      fixed: [...fx(US, "US IPv6"), ...fx(DE, "Germany IPv6"), ...fx(FI, "Finland IPv6"), ...fx(UK, "UK IPv6"), ...fx(NL, "Netherlands IPv6")]
     },
     all6: {
       label: "Combined | IPv6 only",
       ranged: [...OFF6],
-      fixed: [...fx(US, "US IPv6"), ...fx(DE, "Germany IPv6"), ...fx(FI, "Finland IPv6"), ...fx(BK6, "Backup IPv6")]
+      fixed: [...fx(US, "US IPv6"), ...fx(DE, "Germany IPv6"), ...fx(FI, "Finland IPv6"), ...fx(UK, "UK IPv6"), ...fx(NL, "Netherlands IPv6")]
     },
     all3: { label: "Combined | IPv4 (official endpoints only)", ranged: [...OFF4], fixed: [] },
-    all2: { label: "Combined | IPv4 (incl. third-party endpoints)", ranged: [...OFF4], fixed: [...fx(BK4, "Backup")] },
     zerotrust: {
       label: "Combined | ZeroTrust accounts only",
       ranged: [["162.159.197.2", "Official"]],
@@ -1105,13 +1104,11 @@ __NODES__
     ["162.159.199.2", "Official | 162.159.199.2 (backup IPv4)", "Official"],
     ["2606:4700:103::2", "Official | 2606:4700:103::2 (primary IPv6)", "Official IPv6"],
     ["2606:4700:104::2", "Official | 2606:4700:104::2 (backup IPv6)", "Official IPv6"],
-    ["masque1.bestcf.eu.cc", "Backup | masque1.bestcf.eu.cc (IPv4)", "Backup"],
-    ["masque2.bestcf.eu.cc", "Backup | masque2.bestcf.eu.cc (IPv4)", "Backup"],
-    ["masque3.bestcf.eu.cc", "Backup | masque3.bestcf.eu.cc (IPv6)", "Backup IPv6"],
-    ["masque4.bestcf.eu.cc", "Backup | masque4.bestcf.eu.cc (IPv6)", "Backup IPv6"],
     ...US.map((s) => [s, "US | " + s, "US IPv6"]),
     ...DE.map((s) => [s, "Germany | " + s, "Germany IPv6"]),
-    ...FI.map((s) => [s, "Finland | " + s, "Finland IPv6"])
+    ...FI.map((s) => [s, "Finland | " + s, "Finland IPv6"]),
+    ...UK.map((s) => [s, "UK | " + s, "UK IPv6"]),
+    ...NL.map((s) => [s, "Netherlands | " + s, "Netherlands IPv6"])
   ];
 
   const SNIS = [
@@ -1328,6 +1325,8 @@ __NODES__
     US: `<rect width="24" height="16" fill="#fff"/>${stripes}<rect width="10.4" height="8.62" fill="#3c3b6e"/>`,
     DE: '<rect width="24" height="5.34" fill="#000"/><rect y="5.34" width="24" height="5.33" fill="#dd0000"/><rect y="10.67" width="24" height="5.33" fill="#ffce00"/>',
     FI: '<rect width="24" height="16" fill="#fff"/><rect x="6" width="4" height="16" fill="#003580"/><rect y="6" width="24" height="4" fill="#003580"/>',
+    GB: '<rect width="24" height="16" fill="#012169"/><path d="M0 0 24 16M24 0 0 16" stroke="#fff" stroke-width="3.2"/><path d="M0 0 24 16M24 0 0 16" stroke="#c8102e" stroke-width="1.1"/><path d="M12 0v16M0 8h24" stroke="#fff" stroke-width="5.2"/><path d="M12 0v16M0 8h24" stroke="#c8102e" stroke-width="3"/>',
+    NL: '<rect width="24" height="5.34" fill="#ae1c28"/><rect y="5.34" width="24" height="5.33" fill="#fff"/><rect y="10.67" width="24" height="5.33" fill="#21468b"/>',
     HK: '<rect width="24" height="16" fill="#de2910"/><circle cx="12" cy="8" r="3.6" fill="#fff"/><circle cx="12" cy="8" r="1.2" fill="#de2910"/>',
     JP: '<rect width="24" height="16" fill="#fff"/><circle cx="12" cy="8" r="4.8" fill="#bc002d"/>'
   };
@@ -1340,9 +1339,10 @@ __NODES__
     if (/^US/.test(prefix)) return flagSvg("US");
     if (/^Germany/.test(prefix)) return flagSvg("DE");
     if (/^Finland/.test(prefix)) return flagSvg("FI");
+    if (/^UK/.test(prefix)) return flagSvg("GB");
+    if (/^Netherlands/.test(prefix)) return flagSvg("NL");
     if (/^Hong Kong/.test(prefix)) return flagSvg("HK");
     if (/^Japan/.test(prefix)) return flagSvg("JP");
-    if (/^Backup/.test(prefix)) return ICON_SERVER;
     return ICON_GLOBE;
   }
   const EP_ICONS = {};
@@ -1507,12 +1507,12 @@ __NODES__
     const sniRest = SNIS.map((x) => x[0]).filter((v) => v !== sni && !/cloudflareclient\.com$/.test(v));
     const sniOf = (i) => (i === 0 || nodes.length < 2 || !sniRest.length ? sni : sniRest[(i - 1) % sniRest.length]);
 
-    const FLAG_EMOJI = { US: "\u{1F1FA}\u{1F1F8}", Germany: "\u{1F1E9}\u{1F1EA}", Finland: "\u{1F1EB}\u{1F1EE}" };
-    const withFlag = (prefix) => prefix.replace(/^(US|Germany|Finland)\b/, (m) => m + " " + FLAG_EMOJI[m]);
-    // Custom name (all clients). The flag is added only for US / Germany / Finland IPv6 nodes.
+    const FLAG_EMOJI = { US: "\u{1F1FA}\u{1F1F8}", Germany: "\u{1F1E9}\u{1F1EA}", Finland: "\u{1F1EB}\u{1F1EE}", UK: "\u{1F1EC}\u{1F1E7}", Netherlands: "\u{1F1F3}\u{1F1F1}" };
+    const withFlag = (prefix) => prefix.replace(/^(US|Germany|Finland|UK|Netherlands)\b/, (m) => m + " " + FLAG_EMOJI[m]);
+    // Custom name (all clients). The flag is added only for US / Germany / Finland / UK / Netherlands IPv6 nodes.
     const customName = $("nodeName").value.trim();
     const ipVer = (n) => (isV6Node(n) ? "IPv6" : "IPv4");
-    const flagged = (base, n) => { const m = /^(US|Germany|Finland) IPv6/.exec(n.prefix); return `${base}${m ? " " + FLAG_EMOJI[m[1]] : ""} ${ipVer(n)}`; };
+    const flagged = (base, n) => { const m = /^(US|Germany|Finland|UK|Netherlands) IPv6/.exec(n.prefix); return `${base}${m ? " " + FLAG_EMOJI[m[1]] : ""} ${ipVer(n)}`; };
     // Node names must be unique (Clash / sing-box), so repeated names are numbered
     const uniqueNames = (base) => {
       const list = nodes.map((n) => flagged(base, n)), seen = {}, used = new Set(["direct", "proxy", "block", "DIRECT", "REJECT"]);
