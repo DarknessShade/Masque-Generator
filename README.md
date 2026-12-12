@@ -411,6 +411,12 @@ This project is provided for **technical research and educational purposes only*
 
 <div dir="rtl">
 
+## 🙏 Resources
+ 
+- [Diniboy1123/usque](https://github.com/Diniboy1123/usque)
+- [masque.pages.dev](https://masque.pages.dev)
+ 
+
 # 🇮🇷 فارسی
 
 ## 📖 فهرست مطالب
@@ -885,6 +891,12 @@ Issue و Pull Request خوش‌آمد است. چون کل برنامه یک فا
 <br/>
 
 **Made with ❤️ by [DarknessShade](https://github.com/DarknessShade)**
+
+## 🙏 منابع
+ 
+- [Diniboy1123/usque](https://github.com/Diniboy1123/usque)
+- [masque.pages.dev](https://masque.pages.dev)
+ 
 
 ⭐ If this tool helped you, consider giving the repo a star!
 
