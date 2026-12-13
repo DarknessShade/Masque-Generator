@@ -652,6 +652,7 @@ proxy-providers:
 proxy-groups:
   - name: Proxy-Select
     type: select
+    include-all: true
     proxies: [Endpoint-Manual, Endpoint-Auto, Endpoint-Failover, Chain-Proxy, My-Subscription, My-Chain, DIRECT]
     icon: "https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Rocket.png"
   - name: Endpoint-Manual
@@ -1023,6 +1024,7 @@ dns:
 proxy-groups:
   - name: Proxy-Select
     type: select
+    include-all: true
     proxies: [Endpoint-Manual, Endpoint-Auto, Endpoint-Failover, DIRECT]
     icon: "https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Rocket.png"
   - name: Endpoint-Manual
