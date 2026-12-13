@@ -892,10 +892,6 @@ Issue و Pull Request خوش‌آمد است. چون کل برنامه یک فا
 
 **Made with ❤️ by [DarknessShade](https://github.com/DarknessShade)**
 
-## 🙏 منابع
- 
-- [Diniboy1123/usque](https://github.com/Diniboy1123/usque)
-- [masque.pages.dev](https://masque.pages.dev)
  
 
 ⭐ If this tool helped you, consider giving the repo a star!
@@ -903,3 +899,8 @@ Issue و Pull Request خوش‌آمد است. چون کل برنامه یک فا
 ⭐ اگر این ابزار برایتان مفید بود، به ریپو ستاره بدهید!
 
 </div>
+
+## 🙏 منابع
+ 
+- [Diniboy1123/usque](https://github.com/Diniboy1123/usque)
+- [masque.pages.dev](https://masque.pages.dev)
